@@ -12,7 +12,7 @@ export const options = {
 };
 
 export default function () {
-  const res = http.get('https://ВАШ-ЛОГИН.github.io/render-calculator/');
+  const res = http.get('https://dontwantyou.github.io/render-calculator/');
 
   check(res, {
     'статус ответа 200 OK': (r) => r.status === 200,
