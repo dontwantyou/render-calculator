@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор рендера</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #ffffff;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --text: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --ok: #16a34a;
+    --err: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: var(--text);
+  }
+  .card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--card);
+    border-radius: 16px;
+    padding: 28px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .35);
+  }
+  h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.2; }
+  .sub { margin: 0 0 20px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+  label {
+    display: block;
+    margin: 14px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+  }
+  input {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 16px;
+    font-family: inherit;
+    color: var(--text);
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .18);
+    background: #fff;
+  }
+  button {
+    width: 100%;
+    margin-top: 22px;
+    padding: 14px 16px;
+    font-size: 16px;
+    font-weight: 600;
+    font-family: inherit;
+    color: #fff;
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background .15s, transform .05s;
+  }
+  button:hover { background: var(--accent-dark); }
+  button:active { transform: translateY(1px); }
+  .result {
+    margin-top: 20px;
+    padding: 16px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--muted);
+    background: #f1f5f9;
+    border-radius: 10px;
+    border-left: 4px solid var(--line);
+  }
+  .result.ok  { color: var(--text); background: #f0fdf4; border-left-color: var(--ok); }
+  .result.err { color: var(--err);  background: #fef2f2; border-left-color: var(--err); }
+  .result b { color: var(--text); }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    border-bottom: 1px dashed #dbe3ec;
+  }
+  .row:last-child { border-bottom: none; }
+  .row span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Калькулятор рендера</h1>
+    <p class="sub">Введите время одного кадра и количество кадров — калькулятор посчитает общее время рендера.</p>
+
+    <label for="frameTime">Время одного кадра, мс</label>
+    <input id="frameTime" type="number" min="0" step="0.01" value="16.67" inputmode="decimal">
+
+    <label for="frames">Количество кадров</label>
+    <input id="frames" type="number" min="0" step="1" value="1200" inputmode="numeric">
+
+    <button id="calcBtn" type="button">Рассчитать время рендера</button>
+
+    <div id="result" class="result" role="status" aria-live="polite">
+      Введите значения и нажмите «Рассчитать время рендера».
+    </div>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+
+  var frameTimeEl = document.getElementById("frameTime");
+  var framesEl    = document.getElementById("frames");
+  var btn         = document.getElementById("calcBtn");
+  var out         = document.getElementById("result");
+
+  function parseNum(value) {
+    if (value === null || value === undefined) return NaN;
+    var s = String(value).trim().replace(",", ".").replace(/\s+/g, "");
+    if (s === "") return NaN;
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+
+  function fmt(n, digits) {
+    return n.toFixed(digits).replace(/\.?0+$/, function (m) {
+      return m.indexOf(".") === 0 ? "" : m;
+    });
+  }
+
+  function humanTime(ms) {
+    if (ms === 0) return "0 мс";
+    if (ms < 1000) return fmt(ms, 2) + " мс";
+    var totalSec = ms / 1000;
+    if (totalSec < 60) return fmt(totalSec, 2) + " с";
+    var totalMin = totalSec / 60;
+    if (totalMin < 60) {
+      var min = Math.floor(totalMin);
+      var sec = totalSec - min * 60;
+      return min + " мин " + fmt(sec, 1) + " с";
+    }
+    var hours = Math.floor(totalMin / 60);
+    var mins  = Math.floor(totalMin - hours * 60);
+    var secs  = totalSec - hours * 3600 - mins * 60;
+    return hours + " ч " + mins + " мин " + fmt(secs, 1) + " с";
+  }
+
+  function showError(message) {
+    out.className = "result err";
+    out.textContent = message;
+  }
+
+  function calculate() {
+    var frameTime = parseNum(frameTimeEl.value);
+    var frames    = parseNum(framesEl.value);
+
+    if (isNaN(frameTime) || isNaN(frames)) {
+      showError("Ошибка: введите числовые значения в оба поля.");
+      return;
+    }
+    if (frameTime < 0 || frames < 0) {
+      showError("Ошибка: значения не могут быть отрицательными.");
+      return;
+    }
+
+    var totalMs = frameTime * frames;
+    var fps     = frameTime > 0 ? 1000 / frameTime : 0;
+
+    var rows = [
+      ["Всего кадров",          fmt(frames, 0)],
+      ["Время одного кадра",    fmt(frameTime, 2) + " мс"],
+      ["Общее время (мс)",      fmt(totalMs, 1) + " мс"],
+      ["Общее время (сек)",     fmt(totalMs / 1000, 2) + " с"],
+      ["Итого",                 humanTime(totalMs)],
+      ["Эквивалент FPS",        frameTime > 0 ? fmt(fps, 1) : "—"]
+    ];
+
+    out.className = "result ok";
+    out.innerHTML = rows.map(function (r) {
+      return '<div class="row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>';
+    }).join("");
+  }
+
+  btn.addEventListener("click", calculate);
+
+  [frameTimeEl, framesEl].forEach(function (el) {
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); calculate(); }
+    });
+    el.addEventListener("input", function () {
+      if (out.classList.contains("ok")) calculate();
+    });
+  });
+})();
+</script>
+</body>
+</html>
